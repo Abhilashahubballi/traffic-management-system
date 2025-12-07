@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Traffic Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #000000;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        /* Full-screen container to manage pages */
+        .page-container {
+            position: relative;
+            height: 100vh;
+            width: 100vw;
+            overflow: hidden;
+            transition: opacity 1s ease-in-out;
+        }
+
+        /* Canvas for the background animation */
+        #mainCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Splash Screen styling */
+        .splash-page {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease-in-out;
+            z-index: 10;
+        }
+
+        /* Main App Page styling */
+        .main-app-page {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: row;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 1s ease-in-out;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 5;
+            padding: 2rem;
+        }
+        .main-app-page.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .intro-panel {
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(10px);
+            border-radius: 2rem;
+            padding: 2.5rem 4rem;
+            text-align: center;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            max-width: 90%;
+            z-index: 11;
+        }
+
+        .click-button {
+            background: linear-gradient(145deg, #1abc9c, #16a085);
+            color: white;
+            padding: 1rem 2.5rem;
+            border-radius: 9999px;
+            font-size: 1.5rem;
+            font-weight: bold;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2), inset 0 -3px 5px rgba(0, 0, 0, 0.2);
+            transition: transform 0.2s, box-shadow 0.2s, background 0.3s;
+            border: none;
+            cursor: pointer;
+            margin-top: 2rem;
+        }
+        .click-button:hover {
+            transform: translateY(-3px) scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3), inset 0 -4px 6px rgba(0, 0, 0, 0.3);
+            background: linear-gradient(145deg, #16a085, #1abc9c);
+        }
+        .click-button:active {
+            transform: translateY(0);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        }
+
+        .panel {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(15px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 2rem;
+        }
+
+        .results-panel {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(15px);
+            border-radius: 1.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            color: white;
+            padding: 2rem;
+        }
+
+        .result-card {
+            border-radius: 1rem;
+            padding: 1.5rem;
+            text-align: center;
+            margin-top: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            transition: background-color 0.5s ease;
+        }
+        .result-card-signal {
+            background: #4A5568; 
+        }
+
+        .image-container {
+            border-radius: 1rem;
+            border: 2px solid #3B82F6;
+            overflow: hidden;
+            box-shadow: 0 8px 25px rgba(59, 130, 246, 0.4);
+            transition: box-shadow 0.3s ease;
+        }
+        
+        @media (max-width: 768px) {
+            .main-app-page {
+                flex-direction: column;
+                padding: 1rem;
+            }
+            .panel, .results-panel {
+                width: 100%;
+                margin-top: 1rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="page-container">
+        <!-- Main canvas for both pages -->
+        <canvas id="mainCanvas"></canvas>
+
+        <!-- Splash Screen Page -->
+        <div id="splashPage" class="splash-page">
+            <div class="intro-panel">
+                <h1 class="text-5xl md:text-7xl text-white font-bold mb-4 text-center drop-shadow-lg">
+                    AI Traffic Simulator
+                </h1>
+                <p class="text-xl md:text-2xl text-gray-300 mb-10 text-center font-light drop-shadow">
+                    Click to explore intelligent traffic management
+                </p>
+                <button id="startButton" class="click-button">Click Here</button>
+            </div>
+        </div>
+
+        <!-- Main App Page (Initially Hidden) -->
+        <div id="mainAppPage" class="main-app-page">
+            <!-- Left Panel for Controls -->
+            <div class="panel w-full md:w-1/3 mr-0 md:mr-8 mb-8 md:mb-0">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6">🚦 Traffic Models</h1>
+                <p class="text-gray-600 mb-8">Upload an image of traffic to get a prediction from the models.</p>
+                
+                <div class="flex flex-col items-center space-y-6">
+                    <div class="w-full">
+                        <input id="imageUpload" type="file" accept="image/*" class="w-full text-sm text-gray-500
+                            file:mr-4 file:py-2 file:px-4
+                            file:rounded-full file:border-0
+                            file:text-sm file:font-semibold
+                            file:bg-blue-50 file:text-blue-700
+                            hover:file:bg-blue-100
+                        "/>
+                    </div>
+                    <button id="predictBtn" class="px-6 py-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 transition duration-300 ease-in-out w-full">
+                        Implement Models
+                    </button>
+                </div>
+                
+                <p id="errorMessage" class="hidden text-center mt-4 text-red-600 font-semibold"></p>
+
+                <div id="loadingIndicator" class="hidden text-center mt-6 text-blue-600 font-semibold">
+                    Processing image...
+                </div>
+            </div>
+
+            <!-- Right Panel for Results -->
+            <div id="resultsPanel" class="results-panel w-full md:w-2/3 hidden">
+                <h2 class="text-2xl font-bold mb-6">Analysis Results</h2>
+                <div class="flex flex-col md:flex-row space-x-0 md:space-x-8">
+                    <!-- Image Container -->
+                    <div class="w-full md:w-2/3 mb-6 md:mb-0">
+                        <h3 class="text-lg font-semibold mb-2">Detected Traffic</h3>
+                        <div class="image-container">
+                            <canvas id="resultCanvas" class="w-full h-auto block"></canvas>
+                        </div>
+                    </div>
+                    
+                    <!-- Results Container -->
+                    <div class="w-full md:w-1/3 flex flex-col justify-center">
+                        <div class="result-card result-card-signal">
+                            <p class="text-lg font-medium text-gray-200">Suggested Signal:</p>
+                            <p id="signalResult" class="text-4xl font-extrabold mt-2 text-white">--</p>
+                        </div>
+                        <div class="result-card bg-gray-900 mt-6">
+                            <p class="text-lg font-medium text-gray-200">Vehicle Count:</p>
+                            <p id="countResult" class="text-4xl font-extrabold mt-2 text-white">--</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- Core UI Logic for Page Transitions ---
+        const startButton = document.getElementById('startButton');
+        const splashPage = document.getElementById('splashPage');
+        const mainAppPage = document.getElementById('mainAppPage');
+        
+        startButton.addEventListener('click', () => {
+            splashPage.style.opacity = '0';
+            setTimeout(() => {
+                splashPage.style.display = 'none';
+                mainAppPage.classList.add('visible');
+            }, 1000);
+        });
+
+        // --- Intersection Animation Logic ---
+        const canvas = document.getElementById('mainCanvas');
+        const ctx = canvas.getContext('2d');
+        const vehicleColors = ['#F44336', '#FFEB3B', '#2196F3', '#4CAF50'];
+
+        // Resize the canvas
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        class Vehicle {
+            constructor(startX, startY, endX, endY, speed, size) {
+                this.x = startX;
+                this.y = startY;
+                this.endX = endX;
+                this.endY = endY;
+                this.speed = speed;
+                this.size = size;
+                this.color = vehicleColors[Math.floor(Math.random() * vehicleColors.length)];
+                this.pathIndex = 0;
+                this.arrived = false;
+            }
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            update() {
+                if (this.arrived) {
+                    this.reset();
+                    return;
+                }
+
+                const dx = this.endX - this.x;
+                const dy = this.endY - this.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < this.speed) {
+                    this.x = this.endX;
+                    this.y = this.endY;
+                    this.arrived = true;
+                } else {
+                    this.x += (dx / distance) * this.speed;
+                    this.y += (dy / distance) * this.speed;
+                }
+            }
+            
+            reset() {
+                const laneWidth = 15;
+                const horizontalOffset = canvas.width / 2;
+                const verticalOffset = canvas.height / 2;
+
+                const startPoints = [
+                    { x: horizontalOffset - laneWidth, y: canvas.height + 50 }, // Lane 1 (Bottom, Left)
+                    { x: horizontalOffset + laneWidth, y: canvas.height + 50 }, // Lane 2 (Bottom, Right)
+                    { x: horizontalOffset - laneWidth, y: -50 },                // Lane 3 (Top, Left)
+                    { x: horizontalOffset + laneWidth, y: -50 },                // Lane 4 (Top, Right)
+                    { x: -50, y: verticalOffset - laneWidth },                  // Lane 5 (Left, Bottom)
+                    { x: -50, y: verticalOffset + laneWidth },                  // Lane 6 (Left, Top)
+                    { x: canvas.width + 50, y: verticalOffset - laneWidth },    // Lane 7 (Right, Bottom)
+                    { x: canvas.width + 50, y: verticalOffset + laneWidth }     // Lane 8 (Right, Top)
+                ];
+                const endPoints = [
+                    { x: horizontalOffset - laneWidth, y: -50 },
+                    { x: horizontalOffset + laneWidth, y: -50 },
+                    { x: horizontalOffset - laneWidth, y: canvas.height + 50 },
+                    { x: horizontalOffset + laneWidth, y: canvas.height + 50 },
+                    { x: canvas.width + 50, y: verticalOffset - laneWidth },
+                    { x: canvas.width + 50, y: verticalOffset + laneWidth },
+                    { x: -50, y: verticalOffset - laneWidth },
+                    { x: -50, y: verticalOffset + laneWidth }
+                ];
+                
+                this.pathIndex = Math.floor(Math.random() * startPoints.length);
+
+                this.x = startPoints[this.pathIndex].x;
+                this.y = startPoints[this.pathIndex].y;
+                this.endX = endPoints[this.pathIndex].x;
+                this.endY = endPoints[this.pathIndex].y;
+                this.speed = Math.random() * 1.5 + 0.5;
+                this.color = vehicleColors[Math.floor(Math.random() * vehicleColors.length)];
+                this.arrived = false;
+            }
+        }
+
+        const vehicles = [];
+        const numVehicles = 40;
+        const vehicleSize = 6;
+        for (let i = 0; i < numVehicles; i++) {
+            vehicles.push(new Vehicle(0, 0, 0, 0, 0, vehicleSize));
+            vehicles[i].reset();
+        }
+
+        function drawIntersection() {
+            ctx.fillStyle = '#1c2833';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            const laneWidth = 15;
+            const roadColor = '#212F3D';
+            const laneLineColor = '#D5DBDB';
+            const centerX = canvas.width / 2;
+            const centerY = canvas.height / 2;
+
+            // Draw horizontal road
+            ctx.fillStyle = roadColor;
+            ctx.fillRect(0, centerY - (laneWidth * 2), canvas.width, laneWidth * 4);
+
+            // Draw vertical road
+            ctx.fillRect(centerX - (laneWidth * 2), 0, laneWidth * 4, canvas.height);
+
+            // Draw dashed lines for lanes
+            ctx.setLineDash([20, 20]);
+            ctx.strokeStyle = laneLineColor;
+            ctx.lineWidth = 2;
+
+            // Horizontal lane dividers
+            ctx.beginPath();
+            ctx.moveTo(0, centerY - laneWidth);
+            ctx.lineTo(centerX - (laneWidth * 2), centerY - laneWidth);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(centerX + (laneWidth * 2), centerY - laneWidth);
+            ctx.lineTo(canvas.width, centerY - laneWidth);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(0, centerY + laneWidth);
+            ctx.lineTo(centerX - (laneWidth * 2), centerY + laneWidth);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(centerX + (laneWidth * 2), centerY + laneWidth);
+            ctx.lineTo(canvas.width, centerY + laneWidth);
+            ctx.stroke();
+
+            // Vertical lane dividers
+            ctx.beginPath();
+            ctx.moveTo(centerX - laneWidth, 0);
+            ctx.lineTo(centerX - laneWidth, centerY - (laneWidth * 2));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(centerX - laneWidth, centerY + (laneWidth * 2));
+            ctx.lineTo(centerX - laneWidth, canvas.height);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(centerX + laneWidth, 0);
+            ctx.lineTo(centerX + laneWidth, centerY - (laneWidth * 2));
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(centerX + laneWidth, centerY + (laneWidth * 2));
+            ctx.lineTo(centerX + laneWidth, canvas.height);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+        }
+
+        function animate() {
+            drawIntersection();
+            vehicles.forEach(vehicle => {
+                vehicle.update();
+                vehicle.draw();
+            });
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // --- Original Model Implementation Logic (re-using old code) ---
+        const resultCanvas = document.getElementById('resultCanvas');
+        const ctx2 = resultCanvas.getContext('2d');
+        const imageUpload = document.getElementById('imageUpload');
+        const predictBtn = document.getElementById('predictBtn');
+        const loadingIndicator = document.getElementById('loadingIndicator');
+        const resultsPanel = document.getElementById('resultsPanel');
+        const signalResult = document.getElementById('signalResult');
+        const countResult = document.getElementById('countResult');
+        const errorMessage = document.getElementById('errorMessage');
+        const signalCard = document.querySelector('.result-card-signal');
+        
+        const BACKEND_URL = 'http://127.0.0.1:5000/predict-traffic';
+
+        predictBtn.addEventListener('click', async () => {
+            errorMessage.classList.add('hidden');
+            loadingIndicator.classList.add('hidden');
+            resultsPanel.classList.add('hidden');
+
+            const file = imageUpload.files[0];
+            if (!file) {
+                errorMessage.textContent = 'Please select an image file first!';
+                errorMessage.classList.remove('hidden');
+                return;
+            }
+
+            loadingIndicator.classList.remove('hidden');
+            
+            const reader = new FileReader();
+            reader.readAsDataURL(file);
+
+            reader.onload = async () => {
+                const base64Image = reader.result.split(',')[1];
+
+                try {
+                    const response = await fetch(BACKEND_URL, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ image: base64Image })
+                    });
+
+                    if (!response.ok) {
+                        const errorData = await response.json();
+                        throw new Error(errorData.error || 'Something went wrong.');
+                    }
+
+                    const data = await response.json();
+                    updateResults(data, reader.result);
+
+                } catch (error) {
+                    console.error('Error:', error);
+                    errorMessage.textContent = 'Error: ' + error.message;
+                    errorMessage.classList.remove('hidden');
+                } finally {
+                    loadingIndicator.classList.add('hidden');
+                }
+            };
+        });
+
+        function updateResults(data, imageUrl) {
+            resultsPanel.classList.remove('hidden');
+            signalResult.textContent = data.signal;
+            countResult.textContent = data.vehicle_count;
+
+            if (data.signal === 'green') {
+                signalCard.style.backgroundColor = '#4CAF50';
+            } else if (data.signal === 'yellow') {
+                signalCard.style.backgroundColor = '#FFC107';
+            } else if (data.signal === 'red') {
+                signalCard.style.backgroundColor = '#F44336';
+            } else {
+                signalCard.style.backgroundColor = '#6B7280';
+            }
+
+            drawDetections(imageUrl, data.detections);
+        }
+
+        function drawDetections(imageUrl, detections) {
+            const img = new Image();
+            img.onload = () => {
+                resultCanvas.width = img.width;
+                resultCanvas.height = img.height;
+                ctx2.clearRect(0, 0, resultCanvas.width, resultCanvas.height);
+                ctx2.drawImage(img, 0, 0);
+
+                ctx2.lineWidth = 4;
+                ctx2.strokeStyle = 'cyan';
+                ctx2.fillStyle = 'rgba(0, 255, 255, 0.2)';
+
+                detections.forEach(det => {
+                    const [x1, y1, x2, y2] = [det.x1, det.y1, det.x2, det.y2];
+                    const width = x2 - x1;
+                    const height = y2 - y1;
+                    ctx2.strokeRect(x1, y1, width, height);
+                    ctx2.fillRect(x1, y1, width, height);
+
+                    ctx2.font = '16px sans-serif';
+                    ctx2.fillStyle = 'cyan';
+                    ctx2.fillText(`${det.class_name} (${(det.confidence * 100).toFixed(1)}%)`, x1, y1 > 10 ? y1 - 5 : y1 + 15);
+                });
+            };
+            img.src = imageUrl;
+        }
+    </script>
+</body>
+</html>
